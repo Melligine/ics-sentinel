@@ -25,6 +25,8 @@ def parse_header(payload):
     #Check for malformed conditions: Modbus requires protocol id = 0, payload length mismatch, and return with appropriate reason if any condition is met.
     if protocol_id != 0:
         reason = "invalid_protocol_id"
+    elif length < 2:
+        reason = "invalid_length"
     elif length + 6 != len(payload):
         reason = "length_mismatch"
     else:

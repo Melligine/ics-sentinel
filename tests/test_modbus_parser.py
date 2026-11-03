@@ -26,3 +26,15 @@ def test_length_mismatch():
     payload = b"\x00\x01\x00\x00\x00\x06\x01\x03\x00\x64\x00\x03\xFF"
     result = parse_header(payload)
     assert result["malformed_reason"] == "length_mismatch"
+
+# TEST 5: Check that an invalid length is detected because it cannot contain both a function code and a unit ID
+def test_invalid_length():
+    payload = b"\x00\x01\x00\x00\x00\x01\x01"
+    result = parse_header(payload)
+    assert result["malformed_reason"] == "invalid_length"
+
+# Test 6: Check that the minimum valid Modbus TCP message (8 bytes) is accepted
+def test_minimum_valid_message():
+    payload = b"\x00\x01\x00\x00\x00\x02\x01\x03"
+    result = parse_header(payload)
+    assert result["malformed_reason"] is None
