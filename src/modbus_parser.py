@@ -43,11 +43,11 @@ def parse_pdu(function_code, data):
     #checks if the function code is one of the read functions (1, 2, 3, 4)
     if function_code in (1, 2, 3, 4):
         #read request needs 4 bytes for address and quantity (2,2)
-        if len(data) < 4:
-            #reason for malformed is truncated_read if the data is less than 4 bytes
+        if len(data) != 4:
+            #reason for malformed is wrong_read_length if the data is not exactly 4 bytes
             return {"register_address": None, 
                     "value": None,
-                    "malformed_reason": "truncated_read"}
+                    "malformed_reason": "wrong_read_length"}
         #takes the first 2 bytes and reads them as one big-endian 2 byte integer and [0] unwraps it (address).
         addr = struct.unpack(">H", data[0:2])[0]
         #value is none because reads don't write anything
@@ -58,10 +58,10 @@ def parse_pdu(function_code, data):
     #checks if the function code is one of the write functions (5, 6)
     if function_code in (5, 6):
         #write request needs 4 bytes for address and value (2,2)
-        if len(data) < 4:
+        if len(data) != 4:
             return {"register_address": None, 
                     "value": None,
-                    "malformed_reason": "truncated_write"}
+                    "malformed_reason": "wrong_write_length"}
         #unpacks the first 4 bytes as two big-endian 2 byte integers (address and value).
         addr, val = struct.unpack(">HH", data[0:4])
         return {"register_address": addr, 
@@ -88,10 +88,16 @@ def parse_pdu(function_code, data):
             return {"register_address": None, 
                     "value": None,
                     "malformed_reason": "truncated_device_id"}
+        #MEI type must be 0x0E for Read Device Identification, otherwise it's invalid.
+        if data[0] != 0x0E:
+            return {"register_address": None, 
+                    "value": None,
+                    "malformed_reason": "invalid_mei_type"}
         #FC 43 has no register address or value and returns both as None but marks the frame as valid
-        return {"register_address": None, 
+        return {"register_address": None,
                 "value": None,
                 "malformed_reason": None}
+        
     
     #catch all unknown function codes
     return {"register_address": None, 

@@ -66,13 +66,17 @@ def test_pdu_device_id():
     assert result["value"] is None
     assert result["malformed_reason"] is None
 
-def test_pdu_truncated_read():
-    result = parse_pdu(3, b"\x00\x64")
-    assert result["malformed_reason"] == "truncated_read"
+def test_pdu_invalid_mei_type():
+    result = parse_pdu(43, b"\x0d\x01\x00")
+    assert result["malformed_reason"] == "invalid_mei_type"
 
-def test_pdu_truncated_write():
-    result = parse_pdu(6, b"\x00\xc8")
-    assert result["malformed_reason"] == "truncated_write"
+def test_pdu_wrong_read_length():
+    result = parse_pdu(3, b"\x00\x64\x00\x03\x00")
+    assert result["malformed_reason"] == "wrong_read_length"
+
+def test_pdu_wrong_write_length():
+    result = parse_pdu(6, b"\x00\xc8\x27")
+    assert result["malformed_reason"] == "wrong_write_length"
 
 def test_pdu_unknown_function_code():
     result = parse_pdu(99, b"")
