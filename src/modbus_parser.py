@@ -37,3 +37,63 @@ def parse_header(payload):
         "unit_id": unit_id,
         "malformed_reason": reason,
     }
+
+"""function to parse the PDU of the Modbus TCP frame based on the function code and the remaining data. returns a dictionary."""
+def parse_pdu(function_code, data):
+    #checks if the function code is one of the read functions (1, 2, 3, 4)
+    if function_code in (1, 2, 3, 4):
+        #read request needs 4 bytes for address and quantity (2,2)
+        if len(data) < 4:
+            #reason for malformed is truncated_read if the data is less than 4 bytes
+            return {"register_address": None, 
+                    "value": None,
+                    "malformed_reason": "truncated_read"}
+        #takes the first 2 bytes and reads them as one big-endian 2 byte integer and [0] unwraps it (address).
+        addr = struct.unpack(">H", data[0:2])[0]
+        #value is none because reads don't write anything
+        return {"register_address": addr,
+                "value": None,
+                "malformed_reason": None}
+    
+    #checks if the function code is one of the write functions (5, 6)
+    if function_code in (5, 6):
+        #write request needs 4 bytes for address and value (2,2)
+        if len(data) < 4:
+            return {"register_address": None, 
+                    "value": None,
+                    "malformed_reason": "truncated_write"}
+        #unpacks the first 4 bytes as two big-endian 2 byte integers (address and value).
+        addr, val = struct.unpack(">HH", data[0:4])
+        return {"register_address": addr, 
+                "value": val,
+                "malformed_reason": None}
+
+    #checks if the function code is one of the write multiple functions (15, 16)
+    if function_code in (15, 16):
+        #write multiple request needs at least 5 bytes for address, quantity, and byte count (2,2,1)
+        if len(data) < 5:
+            return {"register_address": None, 
+                    "value": None,
+                    "malformed_reason": "truncated_write_multiple"}
+        #unpacks the first 2 bytes as a big-endian 2 byte integer (address). the values that follow are variable-length and isn't used by any current rule.
+        addr = struct.unpack(">H", data[0:2])[0]
+        return {"register_address": addr, 
+                "value": None,
+                "malformed_reason": None}
+
+    #checks if the function code is 43 (Read Device Identification)
+    if function_code == 43:
+        #read device id request needs at least 3 bytes for MEI type, Read Device ID code, and Object ID (1,1,1)
+        if len(data) < 3:
+            return {"register_address": None, 
+                    "value": None,
+                    "malformed_reason": "truncated_device_id"}
+        #FC 43 has no register address or value and returns both as None but marks the frame as valid
+        return {"register_address": None, 
+                "value": None,
+                "malformed_reason": None}
+    
+    #catch all unknown function codes
+    return {"register_address": None, 
+            "value": None,
+            "malformed_reason": None}
