@@ -20,3 +20,77 @@ Third-party Modbus parsers were also rejected due to the fact that they are unne
 
 ### Consequences
 The parser and overall code of the project is much more simplified and explainable as well as being dependency-free. The lack of the ability to compare results with Scapy is a limitation in terms of validation since if a frame is parsed incorrectly then it would be a detection failure. Implementing Scapy is a feature that could be added in the future purely for the purpose of comparing results with my own parser and would be recorded in a new ADR that supersedes this one. Scapy would be used only as a reference parser and not a production dependency.
+
+
+
+## ADR-002: Parsed message structure
+
+**Date:** 2026-11-07
+**Status:** Accepted
+
+### Context
+The parser reads a Modbus frame from a PCAP file and the parsed message is a python object which will be used by the rest of the project.
+
+A decision was required on how a parsed message should be stored in python.
+
+Recorded retrospectively.
+
+### Decision
+A parsed message is a plain python dictionary in which every parsed message has the same set of field names making it easier for the rest of the project to access the information consistently. The Modbus fields (unit_id, function_code, register_address, value) are defined in the modbus specification [1]. The TCP/IP fields (src_ip, dst_ip, src_port, dst_port) are defined in [3]. Section 5 of the PCAP specification describes the packet record header in which it contains the timestamp [4]. Malformed_reason is part of the parser's output and is set by the parser when a frame fails validation.
+
+The full set of fields is: unit_id, function_code, register_address, value, src_ip, dst_ip, src_port, dst_port, timestamp, and malformed_reason.
+
+### Alternatives considered
+Using python classes instead of dictionaries was considered. However, dictionaries were chosen due to the fact that they are simpler to understand and implement as well as the fact that it would've required an extra conversion step which would have been unnecessary.
+
+### Consequences
+Positively, using dictionaries makes parsed messages simple to access and use throughout the project and having the same set of field names for every message makes all data produced far easier to work with. 
+
+Negatively, a mistyped dictionary key can lead to a runtime error, whereas a dataclass provides more structure.
+
+
+
+## ADR-003: Function-code scope
+
+**Date:** 2026-11-07
+**Status:** Accepted
+
+### Context
+A decision needed to be made of which Modbus function codes the parser should fill with real data.
+
+Recorded retrospectively.
+
+### Decision
+The parser supports and fills in values for:
+
+1: Read Coils
+2: Read Discrete Inputs
+3: Read Holding Registers
+4: Read Input Registers
+5: Write Single Coil
+6: Write Single Register
+15: Write Multiple Coils
+16: Write Multiple Registers
+43: Read Device Identification
+
+Any code that the parser does not understand is still recorded but doesn't have its address or value fields extracted.
+
+### Alternatives considered
+Supporting every single function code was considered but rejected due to the fact that it would require extra development time and code even though they would not provide any useful data and therefore was not implemented. On top of this, function codes 7, 8, 11, 12 and 17 are marked as "serial line only" in the Modbus specification and therefore do not appear on TCP networks. Function codes: 20 (Read File Record), 21 (Write File Record), 22 (Mask Write Register), 23 (Read/Write Multiple Registers), 24 (Read FIFO Queue) are not used in this project. This is due to the fact that in the Transnet Pipelines SCADA communication plan for the PLC/SCADA communication examined they are not used, unlike 1-6 and 15-16 [2]. This is a scope decision based on a verified SCADA configuration.
+
+### Consequences
+Positively, limiting the amount of function codes supported makes the parser much more simplified and reduces bloat.
+
+Negatively, function codes that aren't supported will not have their data extracted which means that some information will not be available and on top of this, implementing any new function codes would require changes to the parser.
+
+
+
+
+
+
+
+## References
+
+Claims about Modbus frame structure, function codes, and data encoding are based on [1].
+The function code scope decision in ADR-003 is based on information found in the SCADA documentation in [2].
+Full references are in `docs/references.md`
