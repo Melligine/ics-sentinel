@@ -4,7 +4,7 @@ Covers parse_header (valid, too short, invalid protocol ID, invalid length,
 length mismatch, minimum valid message) and parse_pdu (each function-code
 branch, truncation paths, unknown code).
 """
-from src.modbus_parser import parse_header, parse_pdu
+from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets
 
 
 def test_valid_header():
@@ -91,3 +91,14 @@ def test_pdu_unknown_function_code():
     assert result["register_address"] is None
     assert result["value"] is None
     assert result["malformed_reason"] is None
+
+# --- read_pcap_packets tests ---
+
+def test_read_pcap_packets():
+    link_type, packets = read_pcap_packets("data/modbus_sample.pcap")
+    assert link_type is not None
+    assert isinstance(packets, list)
+    assert len(packets) > 0
+    for packet in packets:
+        assert isinstance(packet, bytes)
+        assert len(packet) > 0

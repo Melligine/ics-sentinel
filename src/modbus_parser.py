@@ -114,3 +114,34 @@ def parse_pdu(function_code, data):
     return {"register_address": None, 
             "value": None,
             "malformed_reason": None}
+
+"""Reads a PCAP file and returns a list of raw packets."""
+def read_pcap_packets(path):
+    packets = []
+    #opens file in binary mode and reads and discards the first 24 bytes (PCAP global header).
+    with open(path, "rb") as f:
+        global_header = f.read(24)
+        #file isn't a valid PCAP if the global header is less than 24 bytes.
+        if len(global_header) < 24:
+            return None, []
+
+        #link type is at bytes 20-24 on the global header.
+        link_type = struct.unpack("<I", global_header[20:24])[0]
+
+        #read the next 16 bytes as the packet header and stop if there is no header left.
+        while True:
+            header = f.read(16)
+            if len(header) < 16:
+                break
+
+            #extracts the captured packet length from the header from bytes 8-11 (little-endian).
+            length = struct.unpack("<I", header[8:12])[0]
+            packet = f.read(length)
+            #truncated file if the packet is shorter than the captured length.
+            if len(packet) < length:
+                break
+
+            #adds the raw packet bytes to the packets list.
+            packets.append(packet)
+
+    return link_type, packets
