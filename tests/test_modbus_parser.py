@@ -4,7 +4,7 @@ Covers parse_header (valid, too short, invalid protocol ID, invalid length,
 length mismatch, minimum valid message) and parse_pdu (each function-code
 branch, truncation paths, unknown code).
 """
-from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets, extract_ip_tcp_fields
+from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets, extract_ip_tcp_fields, create_message
 import struct
 
 
@@ -119,3 +119,37 @@ def test_extract_ip_tcp_fields():
     assert result["dst_ip"] == "127.0.0.1"
     assert result["src_port"] == 50000
     assert result["dst_port"] == 5020
+
+def test_create_message():
+
+    packet_fields = {
+        "src_ip": "127.0.0.1",
+        "dst_ip": "127.0.0.1",
+        "src_port": 50000,
+        "dst_port": 5020
+    }
+    payload = b"\x00\x01\x00\x00\x00\x06\x01\x06\x00\x0a\x27\x0f"
+    result = create_message(packet_fields, payload)
+    assert result["unit_id"] == 1
+    assert result["function_code"] == 6
+    assert result["register_address"] == 10
+    assert result["value"] == 9999
+    assert result["src_ip"] == "127.0.0.1"
+    assert result["dst_port"] == 5020
+    assert result["timestamp"] is None
+    assert result["malformed_reason"] is None
+    assert result["transaction_id"] == 1
+
+def test_create_message_malformed_pdu():
+    packet_fields = {
+        "src_ip": "127.0.0.1",
+        "dst_ip": "127.0.0.1",
+        "src_port": 50000,
+        "dst_port": 5020
+    }
+
+    payload = b"\x00\x01\x00\x00\x00\x05\x01\x06\x00\x0a\x00"
+    result = create_message(packet_fields, payload)
+
+    assert result["function_code"] == 6
+    assert result["malformed_reason"] == "truncated_write"

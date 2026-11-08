@@ -36,9 +36,9 @@ A decision was required on how a parsed message should be stored in python.
 Recorded retrospectively.
 
 ### Decision
-A parsed message is a plain python dictionary in which every parsed message has the same set of field names making it easier for the rest of the project to access the information consistently. The Modbus fields (unit_id, function_code, register_address, value) are defined in the modbus specification [1]. The IP address fields (src_ip, dst_ip) are defined in [5]. The TCP ports (src_port, dst_port) are defined in [3]. Section 5 of the PCAP specification describes the packet record header in which it contains the timestamp [4]. Malformed_reason is part of the parser's output and is set by the parser when a frame fails validation.
+A parsed message is a plain python dictionary in which every parsed message has the same set of field names making it easier for the rest of the project to access the information consistently. The Modbus fields (unit_id, function_code, register_address, value) are defined in the modbus specification [1]. The IP address fields (src_ip, dst_ip) are defined in [5]. The TCP ports (src_port, dst_port) are defined in [3]. Section 5 of the PCAP specification describes the packet record header in which it contains the timestamp [4]. Malformed_reason is part of the parser's output and is set by the parser when a frame fails validation. The transaction_id field is extracted from the MBAP header and can be used to match Modbus requests with their responses.
 
-The full set of fields is: unit_id, function_code, register_address, value, src_ip, dst_ip, src_port, dst_port, timestamp, and malformed_reason.
+The full set of fields is: unit_id, function_code, register_address, value, src_ip, dst_ip, src_port, dst_port, timestamp, malformed_reason, and transaction_id
 
 ### Alternatives considered
 Using python classes instead of dictionaries was considered. However, dictionaries were chosen due to the fact that they are simpler to understand and implement as well as the fact that it would've required an extra conversion step which would have been unnecessary.

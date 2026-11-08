@@ -39,10 +39,11 @@ The full scope decision is in ADR-001 (`docs/decisions.md`).
 
 The parser is limited in many ways such as:
 
-- The parser is not able to validate all Modbus function codes or every single malformed request. Unknown function codes return      `malformed_reason: None` since they are valid Modbus but outside of the parser's scope.
+- The parser is not able to validate all Modbus function codes or every single malformed request. Unknown function codes return `malformed_reason: None` since they are valid Modbus but outside of the parser's scope.
 - 15 and 16 (Multiple-write requests) are not fully validated and the byte count is not checked against the data.
 - Exception responses are not identified or handled.
 - RDI requests (43) only check the minimum data length and MEI type but not Read Device ID code or Object ID.
+- Packet timestamps are currently not extracted from the PCAP file and therefore the field is set to `None`. May be implemented in the future.
 
 
 ## Packet Header Extraction
@@ -74,8 +75,21 @@ The four fields (src_ip, dst_ip, src_port, dst_port) are part of the parsed mess
 ### Known limitations
 The current parser assumes that the IPv4 header is a standard 20 bytes and doesn't account for options. This therefore has no effect on the positions of the source and destination IP addresses since they remain fixed within the IPv4 header. However, if the IPv4 header has any options, it would shift the bytes for the TCP header and therefore the bytes of the source and destination of the TCP ports. Due to the fact that the parser extracts from fixed bytes, it could cause the ports to be extracted incorrectly. The parser also assumes that the IPv4 packet contains TCP. A non-TCP packet on port 502 would be misparsed.
 
+## Modbus TCP message structure
+The parser follows the Modbus TCP message structure that is outlined in the "MODBUS MESSAGING ON TCP/IP IMPLEMENTATION GUIDE V1.0b" [6], in which a Modbus TCP message consists of a 7-byte MBAP header which is followed by the PDU (Protocol Data Unit).
 
+## MBAP header parsing
+The `parse_header()` function extracts the four fields in the MBAP header which are: Transaction Identifier - 2 bytes, Protocol Identifier - 2 bytes, Length - 2 bytes, and Unit Identifier - 1 byte. The parser also checks the header for malformed conditions such as an Invalid Protocol Identifier, an invalid length, and a mismatch between the lengths.
 
+## PDU Parsing
+The structure of the PDU parser and the included function codes are based on information in Modbus Application Protocol Specification V1.1b3 [1]. The PDU starts after the 7-byte MBAP header and its first byte contains the function code which identifies which Modbus operation is occuring.
+
+The `parse_pdu()` function uses each function code to determine how the rest of the PDU data will be read and extracts the register address and value.
+
+The Modbus TCP payload consists of:
+- Bytes 0-6: MBAP header.
+- Byte 7: Function code.
+- Byte 8 onwards: Remaining PDU data.
 
 
 

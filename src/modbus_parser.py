@@ -180,4 +180,36 @@ def extract_ip_tcp_fields(packet):
         "dst_port": dst_port
     }
 
-    
+def create_message(packet_fields, payload):
+
+    #parse the MBAP header from the payload
+    header = parse_header(payload)
+    #The pdu starts after the 7-byte MBAP header and its first byte is the function code.
+    function_code = payload[7]
+    #remaining bytes after the function code is the rest of the PDU data.
+    pdu = parse_pdu(function_code, payload[8:]) 
+
+    #checks to see if header found a problem. If not, checks to see if pdu found a problem. If neither found a problem, malformed_reason is None.
+    if header["malformed_reason"] is not None:
+        malformed_reason = header["malformed_reason"]
+    elif pdu["malformed_reason"] is not None:
+        malformed_reason = pdu["malformed_reason"]
+    else:
+        malformed_reason = None
+
+    #dictionary represnting the parsed Modbus TCP message.
+    message = {
+        "unit_id": header["unit_id"],
+        "function_code": function_code,
+        "register_address": pdu["register_address"],
+        "value": pdu["value"],
+        "src_ip": packet_fields["src_ip"],
+        "dst_ip": packet_fields["dst_ip"],
+        "src_port": packet_fields["src_port"],
+        "dst_port": packet_fields["dst_port"],
+        "timestamp": None,  # placeholder for timestamp, to be filled in later
+        "malformed_reason": malformed_reason,
+        "transaction_id": header["transaction_id"],
+    }
+
+    return message
