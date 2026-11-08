@@ -104,6 +104,25 @@ The parser is able to parse loopback captures. However, Ethernet captures are no
 
 
 
+## ADR-005: Handling Malformed Modbus Frames
+
+**Date:** 2026-11-08
+**Status:** Accepted
+
+### Context
+The parser needs to be able handle Modbus TCP frames that contain incomplete or malformed headers. If these frames were to be discarded then that would mean that malformed traffic that could have been important would be lost and therefore cannot be reported. The custom parser gives far more explicit control over malformed frame detections than Scapy which is a big reason why it was rejected in ADR-001
+
+### Decision
+The malformed frames will still be able to produce a parsed record by filling the fields that were able to be extracted and the `malformed_reason` would explain what the problem was. Fields that cannot be extracted will be set to `None`. 
+
+### Alternatives considered
+Discarding malformed frames was considered by returning `None` from `create_message()` but was rejected due to the fact that they can sometimes contain important information that would therefore be lost. Raising an exception for malformed frames was also considered and rejected due to the fact that it would require its own handling otherwise it would interrupt the parsing. Even if handled, it still provides the same information as `malformed_reason` but in a form that the rest of the project cannot read.
+
+### Consequences
+Malformed Modbus frames are able to be seen in the parsed output along with an explanation of what the problem was, which therefore allows important traffic to be detected. However, this also leads to the problem of a parsed output containing missing fields as well as the fact that keeping malformed records might make the output bigger.
+
+
+
 
 
 
