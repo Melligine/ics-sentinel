@@ -84,6 +84,23 @@ Positively, limiting the amount of function codes supported makes the parser muc
 Negatively, function codes that aren't supported will not have their data extracted which means that some information will not be available and on top of this, implementing any new function codes would require changes to the parser.
 
 
+## ADR-004: Link-type detection
+
+**Date:** 2026-11-07
+**Status:** Accepted
+
+### Context
+PCAP files use different link-layer headers depending on what network interface is being used to capture packets such as Ethernet or loopback captures having different header lengths. The parser needs to identify the link type in order to determine the location of the IP header so that the parser doesn't read packet data from the wrong part and therefore causing it to not parse properly. Ethernet has a 14-byte header, whereas Windows loopback adapter used to create the `modbus_sample.pcap` test file through Npcap on Wireshark has a 4-byte header.
+
+### Decision
+The `read_pcap_packets()` function returns the link type along with the captured packets. The parser only supports loopback captures and uses a 4-byte offset in order to find where the header starts. 
+
+### Alternatives considered
+Supporting Ethernet was considered but rejected since I was not able to find an Ethernet Modbus capture in order to test it in the parser and update the code accordingly. On top of this, creating my own Ethernet Modbus capture was considered but also rejected due to the extra development time required which would have been better spent elsewhere. Supporting only Ethernet over loopback was rejected since loopback was the more logical and convenient method in terms of test capture. There are many other types of link-types, however, others were not considered due to the fact that attempting to implement everything would cause significant bloat and time.
+
+### Consequences
+The parser is able to parse loopback captures. However, Ethernet captures are not able to be parsed and would be rejected which is a deliberate limitation. Implementing Ethernet is a possibility for a future implementation. Captures with any other link type will return a 'None'.
+
 
 
 
