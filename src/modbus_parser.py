@@ -1,6 +1,8 @@
 """Modbus TCP parser — see ADR-001."""
 import struct
 
+from scapy import packet
+
 MODBUS_PORT = 502
 MBAP_HEADER_LEN = 7
 
@@ -145,3 +147,37 @@ def read_pcap_packets(path):
             packets.append(packet)
 
     return link_type, packets
+
+"""Extract IP addresses and ports from a loopback packet."""
+def extract_ip_tcp_fields(packet):
+
+    #checks if the packet is long enough to contain the IP and TCP headers - minimum for loopback is 44 bytes
+    if len(packet) < 44:
+        return None
+
+    #extracts the 4 bytes containing the source IP and converts them into a dotted decimal string.
+    src_ip = ""
+    for byte in packet[16:20]:
+        src_ip += str(byte) + "."
+    src_ip = src_ip[:-1]
+
+    #extracts the 4 bytes containing the destination IP and converts them into a dotted decimal string. Removes the trailing dot at the end of the string.
+    dst_ip = ""
+    for byte in packet[20:24]:
+        dst_ip += str(byte) + "."
+    dst_ip = dst_ip[:-1]
+
+    #extracts the source and destination ports from the packet and unpacks them as big-endian shorts (2 bytes).
+    #assumes the packet is a standard 20-byte IPv4 header followed by a 20-byte TCP header.
+    src_port = struct.unpack(">H", packet[24:26])[0]
+    dst_port = struct.unpack(">H", packet[26:28])[0]
+
+    #returns the extracted fields as a dictionary.
+    return {
+        "src_ip": src_ip,
+        "dst_ip": dst_ip,
+        "src_port": src_port,
+        "dst_port": dst_port
+    }
+
+    

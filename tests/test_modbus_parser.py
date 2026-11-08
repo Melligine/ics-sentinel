@@ -4,7 +4,8 @@ Covers parse_header (valid, too short, invalid protocol ID, invalid length,
 length mismatch, minimum valid message) and parse_pdu (each function-code
 branch, truncation paths, unknown code).
 """
-from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets
+from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets, extract_ip_tcp_fields
+import struct
 
 
 def test_valid_header():
@@ -102,3 +103,19 @@ def test_read_pcap_packets():
     for packet in packets:
         assert isinstance(packet, bytes)
         assert len(packet) > 0
+
+def test_extract_ip_tcp_fields():
+    packet = (
+        b"\x02\x00\x00\x00"           # Loopback header
+        + b"\x45" + b"\x00" * 11      # Start of IP header
+        + bytes([127, 0, 0, 1])       # Source IP
+        + bytes([127, 0, 0, 1])       # Destination IP
+        + struct.pack(">H", 50000)    # Source port
+        + struct.pack(">H", 5020)     # Destination port
+        + b"\x00" * 16                # Rest of TCP header
+    )
+    result = extract_ip_tcp_fields(packet)
+    assert result["src_ip"] == "127.0.0.1"
+    assert result["dst_ip"] == "127.0.0.1"
+    assert result["src_port"] == 50000
+    assert result["dst_port"] == 5020

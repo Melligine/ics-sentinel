@@ -36,7 +36,7 @@ A decision was required on how a parsed message should be stored in python.
 Recorded retrospectively.
 
 ### Decision
-A parsed message is a plain python dictionary in which every parsed message has the same set of field names making it easier for the rest of the project to access the information consistently. The Modbus fields (unit_id, function_code, register_address, value) are defined in the modbus specification [1]. The TCP/IP fields (src_ip, dst_ip, src_port, dst_port) are defined in [3]. Section 5 of the PCAP specification describes the packet record header in which it contains the timestamp [4]. Malformed_reason is part of the parser's output and is set by the parser when a frame fails validation.
+A parsed message is a plain python dictionary in which every parsed message has the same set of field names making it easier for the rest of the project to access the information consistently. The Modbus fields (unit_id, function_code, register_address, value) are defined in the modbus specification [1]. The IP address fields (src_ip, dst_ip) are defined in [5]. The TCP ports (src_port, dst_port) are defined in [3]. Section 5 of the PCAP specification describes the packet record header in which it contains the timestamp [4]. Malformed_reason is part of the parser's output and is set by the parser when a frame fails validation.
 
 The full set of fields is: unit_id, function_code, register_address, value, src_ip, dst_ip, src_port, dst_port, timestamp, and malformed_reason.
 
@@ -82,6 +82,7 @@ Supporting every single function code was considered but rejected due to the fac
 Positively, limiting the amount of function codes supported makes the parser much more simplified and reduces bloat.
 
 Negatively, function codes that aren't supported will not have their data extracted which means that some information will not be available and on top of this, implementing any new function codes would require changes to the parser.
+
 
 
 ## ADR-004: Link-type detection

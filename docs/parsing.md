@@ -1,8 +1,8 @@
-# Parser reference
+# Modbus TCP Parser Documentation
 
-This document explains the meanings behind the different malformed reasons returned by the Modbus TCP Parser
+This document provides technical documentation for the Modbus TCP Parser. 
 
-## Malformed reasons
+### Malformed reasons
 
 Malformed reason                        Meaning
 
@@ -19,7 +19,7 @@ Malformed reason                        Meaning
 `truncated_device_id` - RDI (Read Device Identification) request has less than the required 3 bytes.
 `invalid_mei_type` - The MEI type is not the RDI required 0x0E.
 
-## Function codes
+### Function codes
 
 The parser reads the following codes:
 - 1-4: Read operations (Read Coils, Read Discrete Inputs, Read Holding Registers, Read Input Registers).
@@ -31,11 +31,11 @@ Function codes 7, 8, 11, 12, 17, 20 - 24 are not parsed due to the fact that in 
 
 Function codes that aren't supported or unknown to the parser are still recorded but return a `None` since it is still valid Modbus but not something that the parser will extract a field from.
 
-## Scope
+### Scope
 
 The full scope decision is in ADR-001 (`docs/decisions.md`).
 
-## Known limitations
+### Known limitations
 
 The parser is limited in many ways such as:
 
@@ -44,3 +44,40 @@ The parser is limited in many ways such as:
 - Exception responses are not identified or handled.
 - RDI requests (43) only check the minimum data length and MEI type but not Read Device ID code or Object ID.
 
+
+## Packet Header Extraction
+
+### Loopback Header 
+The parser currently only supports PCAP files that were captured using the loopback link type. The test capture was created using the Windows NPcap Loopback Adapter. The loopback header is 4 bytes long so therefore the IPv4 header begins at offset 4 in the captured packet.
+
+The parser attempts to extract both the source and destination IP addresses and TCP ports from every captured Modbus packet and assumes that the packet will follow the structure of:
+
+Loopback header + IPv4 Header + TCP Header = 4 + 20 + 20 = 44 bytes.
+
+Else, the parser returns `None` and skips the packet. 
+
+### IPv4 Header
+The format for the IPv4 header is defined in section 3.1 in RFC 791[5]. The standard IPv4 header is 20 bytes long when no options or padding are added which means that the header could potentially be longer with optional fields.
+
+The source and destination IP addresses are each 32 bits (4 bytes) long in which the source occupies bytes 12-15 and the destination occupies bytes 16-19 of the header. Even when optional fields are included, both of them are fixed at these bytes. However, based on the offset of the loopback header, the source and destination IP shift to 16-19 and 20-23.
+
+### TCP Header
+The format for the TCP header is defined in section 3.1 in RFC 793 [3]. 
+
+The source and destination TCP ports are each 16 bits (2 bytes) long in which the source port occupies the first 2 bytes of the TCP header (0-1) and the destination port occupies the next 2 bytes (2-3) of the TCP header. Based on the 4 byte loopback header and a standard 20-byte IPv4 header, the TCP header begins at byte 24 in the captured packet and therefore the source port occupies bytes 24-25 (packet[24:26]) and the destination port occupies bytes 26-27 (packet[26:28]).
+
+The parser uses struct.unpack(">H",....) in order to convert 2 bytes into an unsigned 16-bit integer. H - 2 bytes, B - 1 byte. > specifies big-endian byte order, which is the network byte order used by TCP. 8 bits in a byte therefore 32/8 = 4 and 16/8 = 2
+
+### Extracted fields
+The four fields (src_ip, dst_ip, src_port, dst_port) are part of the parsed message described in ADR-002 (`docs/decisions.md`).
+
+### Known limitations
+The current parser assumes that the IPv4 header is a standard 20 bytes and doesn't account for options. This therefore has no effect on the positions of the source and destination IP addresses since they remain fixed within the IPv4 header. However, if the IPv4 header has any options, it would shift the bytes for the TCP header and therefore the bytes of the source and destination of the TCP ports. Due to the fact that the parser extracts from fixed bytes, it could cause the ports to be extracted incorrectly. The parser also assumes that the IPv4 packet contains TCP. A non-TCP packet on port 502 would be misparsed.
+
+
+
+
+
+
+## References
+Full references are in `docs/references.md`
