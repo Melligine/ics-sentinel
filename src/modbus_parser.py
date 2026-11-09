@@ -1,8 +1,6 @@
 """Modbus TCP parser — see ADR-001."""
 import struct
 
-from scapy import packet
-
 MODBUS_PORT = 502
 MBAP_HEADER_LEN = 7
 
@@ -41,9 +39,28 @@ def parse_header(payload):
     }
 
 """function to parse the PDU of the Modbus TCP frame based on the function code and the remaining data. returns a dictionary."""
-def parse_pdu(function_code, data):
+def parse_pdu(function_code, data, modbus_response=False):
     #checks if the function code is one of the read functions (1, 2, 3, 4)
     if function_code in (1, 2, 3, 4):
+
+        #checks that the read response includes the byte count field (how many bytes are included). 
+        if modbus_response:
+            if len(data) < 1:
+                #response is incomplete - didnt't receive the byte count field.
+                return {"register_address": None,
+                        "value": None,
+                        "malformed_reason": "truncated_read_response"}
+
+            #checks that the byte count matches the number of data bytes following it. First byte is the byte count field itself.
+            if data[0] != len(data) - 1:
+                return {"register_address": None,
+                        "value": None,
+                        "malformed_reason": "invalid_read_response_length"}
+
+            return {"register_address": None,
+                    "value": None,
+                    "malformed_reason": None}
+        
         #read request needs 4 bytes for address and quantity (2,2)
         if len(data) < 4:
             #reason for malformed is truncated_read if the data is less than 4 bytes
@@ -151,43 +168,69 @@ def read_pcap_packets(path):
 """Extract IP addresses and ports from a loopback packet."""
 def extract_ip_tcp_fields(packet):
 
-    #checks if the packet is long enough to contain the IP and TCP headers - minimum for loopback is 44 bytes
+    #checks if the packet is long enough to contain the minimum IP and TCP headers.
     if len(packet) < 44:
         return None
 
-    #extracts the 4 bytes containing the source IP and converts them into a dotted decimal string.
+    #IP header starts after the 4-byte loopback header.
+    ip_start = 4
+    #reads first byte of the IP header (packet[ip_start]) and extracts the part of the byte that tells the IP header length (% 16) then converts it into bytes.
+    ip_length = (packet[ip_start] % 16) * 4
+    #find where TCP starts.
+    tcp_start = ip_start + ip_length
+    #reads first byte of the TCP header (packet[tcp_start]) and extracts the part of the byte that tells the TCP header length (// 16) then converts it into bytes.
+    tcp_length = (packet[tcp_start + 12] // 16) * 4
+    #find where Modbus data starts.
+    payload_offset = tcp_start + tcp_length
+
+    #extract the source IP address. The source IP is located at bytes 12 - 15.
     src_ip = ""
-    for byte in packet[16:20]:
+    for byte in packet[ip_start + 12:ip_start + 16]:
         src_ip += str(byte) + "."
     src_ip = src_ip[:-1]
 
-    #extracts the 4 bytes containing the destination IP and converts them into a dotted decimal string. Removes the trailing dot at the end of the string.
+    #extract the destination IP address. The destination IP is located at bytes 16 - 19.
     dst_ip = ""
-    for byte in packet[20:24]:
+    for byte in packet[ip_start + 16:ip_start + 20]: 
         dst_ip += str(byte) + "."
     dst_ip = dst_ip[:-1]
 
     #extracts the source and destination ports from the packet and unpacks them as big-endian shorts (2 bytes).
-    #assumes the packet is a standard 20-byte IPv4 header followed by a 20-byte TCP header.
-    src_port = struct.unpack(">H", packet[24:26])[0]
-    dst_port = struct.unpack(">H", packet[26:28])[0]
+    src_port = struct.unpack(">H", packet[tcp_start:tcp_start + 2])[0]
+    dst_port = struct.unpack(">H", packet[tcp_start + 2:tcp_start + 4])[0]
 
     #returns the extracted fields as a dictionary.
     return {
         "src_ip": src_ip,
         "dst_ip": dst_ip,
         "src_port": src_port,
-        "dst_port": dst_port
+        "dst_port": dst_port,
+        "payload_offset": payload_offset
     }
 
-def create_message(packet_fields, payload):
+def create_message(packet_fields, payload, port):
 
     #parse the MBAP header from the payload
     header = parse_header(payload)
-    #The pdu starts after the 7-byte MBAP header and its first byte is the function code.
-    function_code = payload[7]
-    #remaining bytes after the function code is the rest of the PDU data.
-    pdu = parse_pdu(function_code, payload[8:]) 
+
+    #check that the payload contains a function code. Modbus TCP = 7-byte MBAP header + 1-bye function code.
+    if len(payload) < 8:
+        function_code = None
+        pdu = {
+            "register_address": None,
+            "value": None,
+            "malformed_reason": "frame_too_short"
+        }
+    else:
+        #The pdu starts after the 7-byte MBAP header and its first byte is the function code.
+        function_code = payload[7]
+        #remaining bytes after the function code is the rest of the PDU data.
+        if packet_fields["src_port"] == port:
+            modbus_response = True
+        else:
+            modbus_response = False
+
+        pdu = parse_pdu(function_code, payload[8:], modbus_response)
 
     #checks to see if header found a problem. If not, checks to see if pdu found a problem. If neither found a problem, malformed_reason is None.
     if header["malformed_reason"] is not None:
@@ -213,3 +256,37 @@ def create_message(packet_fields, payload):
     }
 
     return message
+
+def parse_pcap(path, port=MODBUS_PORT):
+
+    #reads the PCAP file and returns the link type and list of packets.
+    link_type, packets = read_pcap_packets(path)
+
+    #Parser only supports loopback packets (link type 0).
+    if link_type != 0:
+        return None
+
+    messages = []
+    #iterates through each packet in the list of packets.
+    for packet in packets:
+        packet_fields = extract_ip_tcp_fields(packet)
+
+        #if packet_fields is none it means the packet was too short to contain valid IP and TCP headers, so it is skipped.
+        if packet_fields is not None:
+
+            #checks if either the source or destination port matcehs the Modbus port (part of Modbus TCP communication).
+            if packet_fields["src_port"] == port or packet_fields["dst_port"] == port:
+                #gets the position where the Modbus payload begins
+                payload_offset = packet_fields["payload_offset"]
+                #extracts the Modbus payload from the position to the end of the packet.
+                payload = packet[payload_offset:]
+
+                #skip packets that contain no data.
+                if len(payload) == 0:
+                    continue
+
+                message = create_message(packet_fields, payload, port)
+
+                messages.append(message)
+
+    return messages

@@ -91,6 +91,21 @@ The Modbus TCP payload consists of:
 - Byte 7: Function code.
 - Byte 8 onwards: Remaining PDU data.
 
+## Packet parsing and payload extraction
+The `parse_pcap()` function processes the packets that were extracted from the PCAP file and the parser currently only supports parsing loopback captures (link type 0).
+
+The parser assumes that the loopback capture is 4-bytes, the standard IPv4 header is 20-bytes, and the standard TCP header is 20-bytes. Therefore, the Modbus TCP payload would start at byte offset 44 so the payload is extracted using packet[44:] which would only extract the Modbus message.
+
+The parser also checks the source and destination TCP ports against the Modbus port in order to see if the packets actually belong to Modbus TCP communication.
+
+## Read Response Validation
+For Modbus read responses, the parser will perform a check on the response data by first checking that the byte-count field is there then compares the byte count against the actual number of data bytes that were received. If the byte-count field does not match the received data lenth or is missing, then the parser will log it with the appropriate `malformed_reason` which therefore allows malformed messages to be kept rather than discarded. The byte count check works by using `data[0]` to telling the parser how many bytes the response says it contains and then uses `len(data) - 1` to tell the parser how many data bytes were actually received. 1 is subtracted due to the fact taht the first byte is the byte-count field itself.
+
+## Calculating IP and TCP header lengths
+The parser calculates the length of the IP and TCP headers by using information stored within the captured packet. 
+For the IP header, the first byte has the version and header length information so therefore using the `% 16` operation will extract the last 4 bits which contains the header length value.
+For the TCP header, the Data Offset field is located 12 bytes from the start of the TCP header [3] so therefore the `// 16` operation will extact the first 4 bits of this byte which contains the TCP header value.
+16 is used due to the fact that a byte contains 8 bits which is split into 2 groups of 4 bits in which each group can represent a value between 0 and 15. Both TCP and IP store their header lengths in groups of 4 bytes which is why the extracted values are multiplied by 4 in order to calculate the actual byte lengths which therefore allows the parser to calculcate the beginning of the Modbus data dynamically without locking the lengths of the TCP and IP headers.
 
 
 ## References

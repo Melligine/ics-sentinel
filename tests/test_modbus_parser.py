@@ -4,7 +4,7 @@ Covers parse_header (valid, too short, invalid protocol ID, invalid length,
 length mismatch, minimum valid message) and parse_pdu (each function-code
 branch, truncation paths, unknown code).
 """
-from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets, extract_ip_tcp_fields, create_message
+from src.modbus_parser import parse_header, parse_pdu, read_pcap_packets, extract_ip_tcp_fields, create_message, parse_pcap
 import struct
 
 
@@ -129,7 +129,7 @@ def test_create_message():
         "dst_port": 5020
     }
     payload = b"\x00\x01\x00\x00\x00\x06\x01\x06\x00\x0a\x27\x0f"
-    result = create_message(packet_fields, payload)
+    result = create_message(packet_fields, payload, 5020)
     assert result["unit_id"] == 1
     assert result["function_code"] == 6
     assert result["register_address"] == 10
@@ -149,7 +149,29 @@ def test_create_message_malformed_pdu():
     }
 
     payload = b"\x00\x01\x00\x00\x00\x05\x01\x06\x00\x0a\x00"
-    result = create_message(packet_fields, payload)
+    result = create_message(packet_fields, payload, 5020)
 
     assert result["function_code"] == 6
     assert result["malformed_reason"] == "truncated_write"
+
+def test_parse_pcap():
+    result = parse_pcap("data/modbus_sample.pcap", port=5020)
+    assert result is not None
+    assert len(result) == 16
+    first_message = result[0]
+    assert first_message["src_ip"] == "127.0.0.1"
+    assert first_message["dst_ip"] == "127.0.0.1"
+    assert first_message["dst_port"] == 5020
+    assert first_message["function_code"] == 3
+    assert first_message["malformed_reason"] is None
+
+def test_parse_pcap_write_request():
+    result = parse_pcap("data/modbus_sample.pcap", port=5020)
+    write_message = next(
+        message for message in result
+        if message["function_code"] == 6
+        and message["src_port"] != 5020
+    )
+    assert write_message["register_address"] == 10
+    assert write_message["value"] == 9999
+    assert write_message["malformed_reason"] is None
