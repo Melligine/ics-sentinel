@@ -116,10 +116,33 @@ The parser needs to be able handle Modbus TCP frames that contain incomplete or 
 The malformed frames will still be able to produce a parsed record by filling the fields that were able to be extracted and the `malformed_reason` would explain what the problem was. Fields that cannot be extracted will be set to `None`. 
 
 ### Alternatives considered
-Discarding malformed frames was considered by returning `None` from `create_message()` but was rejected due to the fact that they can sometimes contain important information that would therefore be lost. Raising an exception for malformed frames was also considered and rejected due to the fact that it would require its own handling otherwise it would interrupt the parsing. Even if handled, it still provides the same information as `malformed_reason` but in a form that the rest of the project cannot read.
+Discarding malformed frames was considered by returning `None` from `create_message()` but was rejected due to the fact that they can sometimes contain important information that would therefore be lost. Raising an exception for malformed frames was also considered and rejected due to the fact that it would require its own handling otherwise it would interrupt the parsing. Even if handled, it still provides the same information as `malformed_reason` but in a form that the rest of the pro ject cannot read.
 
 ### Consequences
 Malformed Modbus frames are able to be seen in the parsed output along with an explanation of what the problem was, which therefore allows important traffic to be detected. However, this also leads to the problem of a parsed output containing missing fields as well as the fact that keeping malformed records might make the output bigger.
+
+
+
+## ADR-006: Baseline
+
+**Date:** 2026-11-10
+**Status:** Accepted
+
+### Context
+The project needs to be able to learn what typical communication looks like with Modbus so that it is able to detect and identify unusual and potentially dangerous traffic. This would take place in the baseline. This meant that a decision needed to be made about what information should be stored as well as what messages the structure should be built upon. Srivastav et al (2015) demonstrate that SCADA network traffic has characteristics that can be used to build profiles of normal network behaviour which supports the use of baseline profiling in order to be able to detect and identify any unusual traffic and activity within ICS networks [7].
+
+### Decision
+The baseline will be built with Modbus traffic that was previously recorded and will create a profile for each communication pair which will be (src_ip, dst_ip, unit_id). Each profile will store the function codes that were within the packet along with the minimum and maximum register addresses that were extracted. On top of this, a separate set will store all known source IP addresses. The baseline will only use fully formed requests that were sent to the Modbus port and will exclude responses and malformed messages to ensure consistent behaviour: `dst_port == MODBUS_PORT` and `malformed_reason is None`. The baseline will store a JSON file in which it will save and access information for the detection engine. The baseline will only use the first normal phase of the evaluation pcap as training whilst the rest of the packet will then be evaluated against it.
+
+### Alternatives considered
+Including malformed messages in the baseline was considered but was rejected due to the fact that broken traffic isn't technically normal behaviour and therefore shouldn't be treated as such.
+Responses were also considered but rejected due to the fact that they would cause duplicate information that is already represented from requests and therefore distort the overall record.
+Storing extra information such as value ranges are not necessary since they aren't pivotal to the baseline due to the fact a single write in the Modbus capture would cause the range to just be a single value causing any other value to be flagged.
+Storing timing could be added in the future but are not necessary since they aren't pivotal to the baseline and would also require changes to the parser in order to extract timestamps.
+
+### Consequences
+Positively, the baseline is small and every field provides genuine information and meaning rather than being bloated with unnecessary information.
+The baseline will be trained using a single Modbus capture and the first phase of data will be normal which will be what the rest of the capture is evaluated against. However, the biggest concern with this is the fact that both the attacks and future detection rules would be produced by the same person therefore the evaluation may overstate the detection quality. Another limitation is that a real life setup would require much more Modbus capture over a long period in order to be fully trained relatively accurately. 
 
 
 
