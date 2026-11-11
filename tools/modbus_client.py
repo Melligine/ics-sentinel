@@ -1,6 +1,7 @@
 """Generates simulated Modbus TCP traffic against modbus_server.py.
 
 Run modbus_server.py first, then run this in a second terminal.
+Capture on the loopback adapter with the filter set to "tcp port 5020" and save the file as data/evaluation.pcap
 """
 import time
 import socket
