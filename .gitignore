@@ -4,4 +4,6 @@ __pycache__/
 .env
 .vscode/*
 !.vscode/settings.json
+data/*.json
 data/*.pcap
+data/*.jsonl
