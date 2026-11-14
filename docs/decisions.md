@@ -145,6 +145,33 @@ Positively, the baseline is small and every field provides genuine information a
 The baseline will be trained using a single Modbus capture and the first phase of data will be normal which will be what the rest of the capture is evaluated against. However, the biggest concern with this is the fact that both the attacks and future detection rules would be produced by the same person therefore the evaluation may overstate the detection quality. Another limitation is that a real life setup would require much more Modbus capture over a long period in order to be fully trained relatively accurately. 
 
 
+## ADR-007: Detection Rules.
+
+**Date:** 2026-11-13
+**Status:** Accepted
+
+### Context
+The Modbus baseline records and describes what normal Modbus communication should look like based on the training. In order to be able to actually decide what activity could potentially be malicious or unusual in any way, a set of detection rules are required in order to compare incoming Modbus requests to the baseline.
+
+### Decision
+The detector uses 3 different rules in which each take a parsed message and the baseline and returns an alert along with its rule name, severity, message and the reason based on the activity detected. Else, it returns `None`.
+
+The three rules are:
+
+- Unauthorised source - detects requests from source IP addresses (`src_ip`) and sends an alert if it is not in the baseline's `sources` list.
+- Unexpected function code - detects requests that use function codes that are not in the baseline profile for that communication pair. If that pair is not in the baseline then the rule returns `None` since the unauthorised source rule already covers that and therefore it would cause a double alert.
+- Malformed frame - detects requests that contain malformed Modbus frames.
+
+### Alternatives considered
+- Frequency and timing detection - This was rejected due to the fact that the parser does not currently extract timestamps which is required for timing detection. It could also lead to false positives when legitimate bursts of traffic change.
+- Register range detection - Rejected due to the fact that the training capture for this project is too small and therefore legitimate requests that are outside of the observed range would trigger alerts even though the baseline records minimum and maximum starting registers.
+- Value-based detection - Rejected due to the fact that a legitimate change in the register value could trigger an alert and be classed as unusual because the current training capture contains a small amount of write operations which aren't enough to establish reliable normal values.
+- Machine learning/statistical detection - Rejected due to the training data for this project being too small for a proper model and also the fact that rule based detection is able to provide a more meaningful and clearer explanation.
+
+### Consequences
+The detector will use 3 different rules: unauthorised source, unexpected function code and malformed frame. Each alert will identify and state the rule that caused it to be triggered and will provide a reason. However, the detector will not be able to identify all malicious messages or attacks due to the fact that an attacker using an authorised source, supported function codes, and a well-formed frame could potentially avoid being detected due to the limitations of the project itself. This includes advanced attacks that behave like legitimate behaviour. The rules themselves are therefore essentially a basic detection layer rather than a complete and advanced detector.
+
+
 
 
 
