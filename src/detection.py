@@ -20,7 +20,7 @@ def check_unauthorised_source(message, baseline, port=MODBUS_PORT):
     return {
         "rule": "unauthorised_source",
         "severity": "high",
-        "message": "Unauthorised source detected",
+        "message": message,
         "reason": f"source {message['src_ip']} is not in the baseline"
     }
 
@@ -50,7 +50,7 @@ def check_unexpected_function_code(message, baseline, port=MODBUS_PORT):
     return {
         "rule": "unexpected_function_code",
         "severity": "medium",
-        "message": "Unexpected function code detected",
+        "message": message,
         "reason": f"Function code {message['function_code']} was not seen for this communication pair."
     }
 
@@ -68,7 +68,7 @@ def check_malformed_frame(message, baseline, port=MODBUS_PORT):
     return {
         "rule": "malformed_frame",
         "severity": "high",
-        "message": "Malformed Modbus frame detected",
+        "message": message,
         "reason": message["malformed_reason"]
     }
 
