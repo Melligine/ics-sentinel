@@ -3,7 +3,10 @@
 A Python tool for reading, parsing, and analysing Modbus TCP industrial control traffic from PCAP captures.
 
 ## Overview
-ICS Sentinel is a Python network traffic analysis project that is able to read, parse and analyse Modbus TCP communication in industrial environments. This tool is able to read PCAP captures (currently only link type 0), parse Modbus TCP frames and build a baseline of normal communication using the results. Using the baseline and detection rules, it is able to send alerts for requests that seem unusual and abnormal based on what normal communication looks like.
+ICS Sentinel is a Python network traffic analysis project that is able to read, parse and analyse Modbus TCP communication in industrial environments. This tool is able to read PCAP captures (currently only link type 0), parse Modbus TCP frames and build a baseline of normal communication using the results. Using the baseline and detection rules, it is able to send alerts for requests that seem unusual and abnormal based on what normal communication looks like which is useful for both network monitoring and security analysis.
+
+## Why Modbus TCP
+Modbus TCP is the de facto protocol for industrial control communication and typically runs on port 502 using standard TCP/IP. It is also used in IIoT gateways and edge devices that bridge industrial equipment to IP networks. It has a fixed 7-byte header and a small set of function codes which makes it relatively straightforward to parse bytes which is a core focus of this project. On top of this, it is widely used in real networks makes it a useful and meaningful test case for network traffic analysis and detection.
 
 ## Features
 - PCAP Processing: Able to read and process packets from PCAP captures.
@@ -13,6 +16,13 @@ ICS Sentinel is a Python network traffic analysis project that is able to read, 
 - Detection rules: Identifies unauthorised sources, unexpected function codes and malformed frames.
 - Alerts: Alerts are generated containing the detection rule that was triggered along with the parsed message that triggered it and a reason.
 - Evaluation: outputs a final result based on the PCAP file used which is passed through the parser, baseline and detection rules.
+
+## What is parsed
+- Link layer: loopback (link type 0).
+- IPv4: Source and destination address, header length.
+- TCP: Source and destination port, data offset.
+- Modbus MBAP: Transaction ID, Unit ID. Protocol ID and length are validated but not stored.
+- Modbus PDU: Function code, register address, value.
 
 ## Installation and running
 Clone the repository and navigate into the project directory:
@@ -86,6 +96,7 @@ python -m pytest -v
 - Baseline limits: the baseline is not able to represent all normal communication within a network  potentially leading to false positives.
 - Limited detection: only 3 detection rules currently exist which do not cover all traffic reliably allowing things such as valid malicious messages to bypass them.
 - No prevention: Alerts do not prevent any unusual or malicious traffic - they only display a message.
+- IPv4 only: The parser assumes only IPv4 headers therefore IPv6 is not handled.
 
 ## Future implementations
 - Ethernet PCAP support - eventually support all forms of PCAP.
