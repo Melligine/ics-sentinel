@@ -153,6 +153,13 @@ def read_pcap_packets(path):
             if len(header) < 16:
                 break
 
+            #first 4 bytes of record header contain the timestamp in seconds.
+            seconds = struct.unpack("<I", header[0:4])[0]
+            #next 4 bytes contain the microseconds part of the timestamp.
+            microseconds = struct.unpack("<I", header[4:8])[0]
+            #combines seconds and microseconds into a single float
+            timestamp = seconds + (microseconds / 1_000_000)
+            
             #extracts the captured packet length from the header from bytes 8-11 (little-endian).
             length = struct.unpack("<I", header[8:12])[0]
             packet = f.read(length)
@@ -160,8 +167,8 @@ def read_pcap_packets(path):
             if len(packet) < length:
                 break
 
-            #adds the raw packet bytes to the packets list.
-            packets.append(packet)
+            #adds the raw packet bytes to the packets list along with the tiemstamp.
+            packets.append((timestamp, packet))
 
     return link_type, packets
 
@@ -208,7 +215,7 @@ def extract_ip_tcp_fields(packet):
         "payload_offset": payload_offset
     }
 
-def create_message(packet_fields, payload, port):
+def create_message(packet_fields, payload, port, timestamp):
 
     #parse the MBAP header from the payload
     header = parse_header(payload)
@@ -250,7 +257,7 @@ def create_message(packet_fields, payload, port):
         "dst_ip": packet_fields["dst_ip"],
         "src_port": packet_fields["src_port"],
         "dst_port": packet_fields["dst_port"],
-        "timestamp": None,  # placeholder for timestamp, to be filled in later
+        "timestamp": timestamp,
         "malformed_reason": malformed_reason,
         "transaction_id": header["transaction_id"],
     }
@@ -267,8 +274,8 @@ def parse_pcap(path, port=MODBUS_PORT):
         return None
 
     messages = []
-    #iterates through each packet in the list of packets.
-    for packet in packets:
+    #iterates through each packet and timestamp in the list .
+    for timestamp, packet in packets:
         packet_fields = extract_ip_tcp_fields(packet)
 
         #if packet_fields is none it means the packet was too short to contain valid IP and TCP headers, so it is skipped.
@@ -285,7 +292,7 @@ def parse_pcap(path, port=MODBUS_PORT):
                 if len(payload) == 0:
                     continue
 
-                message = create_message(packet_fields, payload, port)
+                message = create_message(packet_fields, payload, port, timestamp)
 
                 messages.append(message)
 

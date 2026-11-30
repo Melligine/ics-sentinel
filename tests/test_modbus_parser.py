@@ -100,7 +100,9 @@ def test_read_pcap_packets():
     assert link_type is not None
     assert isinstance(packets, list)
     assert len(packets) > 0
-    for packet in packets:
+    for timestamp, packet in packets:
+        assert isinstance(timestamp, float)
+        assert timestamp > 0
         assert isinstance(packet, bytes)
         assert len(packet) > 0
 
@@ -129,14 +131,14 @@ def test_create_message():
         "dst_port": 5020
     }
     payload = b"\x00\x01\x00\x00\x00\x06\x01\x06\x00\x0a\x27\x0f"
-    result = create_message(packet_fields, payload, 5020)
+    result = create_message(packet_fields, payload, 5020, 0.0)
     assert result["unit_id"] == 1
     assert result["function_code"] == 6
     assert result["register_address"] == 10
     assert result["value"] == 9999
     assert result["src_ip"] == "127.0.0.1"
     assert result["dst_port"] == 5020
-    assert result["timestamp"] is None
+    assert result["timestamp"] == 0.0
     assert result["malformed_reason"] is None
     assert result["transaction_id"] == 1
 
@@ -149,7 +151,7 @@ def test_create_message_malformed_pdu():
     }
 
     payload = b"\x00\x01\x00\x00\x00\x05\x01\x06\x00\x0a\x00"
-    result = create_message(packet_fields, payload, 5020)
+    result = create_message(packet_fields, payload, 5020, 0.0)
 
     assert result["function_code"] == 6
     assert result["malformed_reason"] == "truncated_write"
