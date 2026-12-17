@@ -172,6 +172,33 @@ The three rules are:
 The detector will use 3 different rules: unauthorised source, unexpected function code and malformed frame. Each alert will identify and state the rule that caused it to be triggered and will provide a reason. However, the detector will not be able to identify all malicious messages or attacks due to the fact that an attacker using an authorised source, supported function codes, and a well-formed frame could potentially avoid being detected due to the limitations of the project itself. This includes advanced attacks that behave like legitimate behaviour. The rules themselves are therefore essentially a basic detection layer rather than a complete and advanced detector.
 
 
+## ADR-008: Timing Analysis.
+
+**Date:** 2026-12-13
+**Status:** Accepted
+
+### Context
+The parser extracts timestamps from a PCAP file but does not do anything with them. A decision was required on what needed to be measured, how to pair requests with responses, and how to summarise the results in order to fully implement timing analysis which would add further insight into the network analysis itself.
+
+### Decision
+The timing module will contain three different sections:
+- Inter-arrival times: The time between each request that come from the same communication pair. It will be used to analyse the polling frequency. 
+- Round-trip times (RTT): The time between a request and its response. Will be used to measure the response latency.
+- Summary statistics: The count, minimum, maximum, mean and standard deviation for both measurements.
+
+Inter-arrival times will be grouped by communication pair (source IP, destination IP and Unit ID) to avoid mixing devices polling at different rates since grouping by source IP alone would mix intervals.
+
+Requests and responses will be matched together based on the connection identity (Source IP and source port) along with the transaction ID + Unit ID rather than just transaction ID alone since different TCP connections can use the same one.
+
+### Alternatives considered
+- Using transaction ID alone: Rejected because different clients can use the same ID at the same time which could pair the wrong requests and responses together.
+- Using port pairs alone: Rejected because ports cannot distinguish between individual transactions since every Modbus transaction uses the same ports.
+- Reporting only the mean: Rejected because it doesn't show how much timing varies between requests since a stable and erratic poller can both have the same mean.
+- Grouping by Source IP only: Rejected because one source can communicate with multiple devices or Unit IDs that have different polling rates.
+
+### Consequences
+The timing module will be able to measure the time between requests and response times from captured traffic that include timestamps. The accuracy of the figures depends on the capture itself and how long it runs, how many devices it contains, and how the timestamps are recorded from it.
+
 
 
 
