@@ -1,5 +1,5 @@
 """Tests for the timing analysis module."""
-from src.timing import inter_arrival_times
+from src.timing import inter_arrival_times, round_trip_times
 
 
 def make_message(src="127.0.0.1", dst="127.0.0.1", src_port=50000,
@@ -38,3 +38,40 @@ def test_inter_arrival_times_separates_pairs_and_ignores_responses():
 
 def test_inter_arrival_times_empty_input():
     assert inter_arrival_times([]) == {}
+
+
+def test_round_trip_times():
+    messages = [
+        make_message(timestamp=0.0, transaction_id=1, src_port=50000, dst_port=502),
+        make_message(timestamp=0.25, transaction_id=1, src_port=502, dst_port=50000),
+        make_message(timestamp=0.5, transaction_id=2, src_port=50000, dst_port=502),
+        make_message(timestamp=0.75, transaction_id=2, src_port=502, dst_port=50000),
+    ]
+    rtts = round_trip_times(messages, port=502)
+    assert rtts["127.0.0.1_127.0.0.1_1"] == [0.25, 0.25]
+
+
+def test_round_trip_times_ignores_unmatched_responses():
+    messages = [
+        make_message(timestamp=0.0, transaction_id=1, src_port=50000, dst_port=502),
+        make_message(timestamp=0.25, transaction_id=1, src_port=502, dst_port=50000),
+        make_message(timestamp=0.5, transaction_id=99, src_port=502, dst_port=50000),
+    ]
+    rtts = round_trip_times(messages, port=502)
+    assert rtts["127.0.0.1_127.0.0.1_1"] == [0.25]
+
+
+def test_round_trip_times_separates_pairs():
+    messages = [
+        make_message(src="127.0.0.1", dst="127.0.0.1", src_port=50000, dst_port=502,
+                     timestamp=0.0, transaction_id=1),
+        make_message(src="127.0.0.1", dst="127.0.0.1", src_port=502, dst_port=50000,
+                     timestamp=0.25, transaction_id=1),
+        make_message(src="127.0.0.2", dst="127.0.0.1", src_port=50001, dst_port=502,
+                     timestamp=0.5, transaction_id=2),
+        make_message(src="127.0.0.1", dst="127.0.0.2", src_port=502, dst_port=50001,
+                     timestamp=0.75, transaction_id=2),
+    ]
+    rtts = round_trip_times(messages, port=502)
+    assert rtts["127.0.0.1_127.0.0.1_1"] == [0.25]
+    assert rtts["127.0.0.2_127.0.0.1_1"] == [0.25]

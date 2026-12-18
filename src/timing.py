@@ -35,3 +35,34 @@ def inter_arrival_times(messages, port=MODBUS_PORT):
     #return the gaps for each communication pair.
     return gaps_by_pair
 
+def round_trip_times(messages, port=MODBUS_PORT):
+    """Calculate the time between a request and its corresponding response for each communication pair (src_ip, dst_ip, unit_id, transaction_id)."""
+    #group messages by communication pair (src_ip, dst_ip, unit_id, transaction_id).
+    request_times = {}
+    #loop through the messages and store the timestamp of each request in a dictionary
+    for message in messages:
+        #only requests from the specified port are relevant.
+        if message["dst_port"] == port:
+            #store the timestamp of the request in a dictionary
+            key = (message["src_ip"], message["src_port"], message["dst_ip"],
+                   message["dst_port"], message["transaction_id"], message["unit_id"])
+            #add the timestamp of the request to the dictionary
+            request_times[key] = (message["timestamp"], key_pair(message))
+
+    times_by_pair = {}
+    #loop through the messages and calculate the time between a request and its corresponding response
+    for message in messages:
+        #only responses from the specified port are relevant.
+        if message["src_port"] == port:
+            key = (message["dst_ip"], message["dst_port"], message["src_ip"],
+                   message["src_port"], message["transaction_id"],message["unit_id"])
+            #if the request corresponding to this response is in the dictionary, calculate the round trip time and store it in a dictionary by communication pair.
+            if key in request_times:
+                req_timestamp, req_pair = request_times[key]
+                if req_pair not in times_by_pair:
+                    times_by_pair[req_pair] = []
+                #calculate the round trip time and store it in a dictionary by communication pair.
+                times_by_pair[req_pair].append(message["timestamp"] - req_timestamp)
+
+    return times_by_pair
+
