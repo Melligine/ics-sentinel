@@ -1,5 +1,5 @@
 """Tests for the timing analysis module."""
-from src.timing import inter_arrival_times, round_trip_times
+from src.timing import inter_arrival_times, round_trip_times, summarise
 
 
 def make_message(src="127.0.0.1", dst="127.0.0.1", src_port=50000,
@@ -75,3 +75,20 @@ def test_round_trip_times_separates_pairs():
     rtts = round_trip_times(messages, port=502)
     assert rtts["127.0.0.1_127.0.0.1_1"] == [0.25]
     assert rtts["127.0.0.2_127.0.0.1_1"] == [0.25]
+
+
+def test_summarise():
+    result = summarise({"pair": [0.5, 0.5, 0.5]})
+    summary = result["pair"]
+    assert summary["count"] == 3
+    assert summary["min"] == 0.5
+    assert summary["max"] == 0.5
+    assert summary["mean"] == 0.5
+    assert summary["stdev"] == 0.0
+
+def test_summarise_empty_input():
+    assert summarise({}) is None
+
+def test_summarise_empty_pair_list():
+    result = summarise({"pair": []})
+    assert result["pair"] is None

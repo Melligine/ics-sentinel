@@ -66,3 +66,24 @@ def round_trip_times(messages, port=MODBUS_PORT):
 
     return times_by_pair
 
+def summarise(times_by_pair):
+    """Return summary statistics for each pair's list of times."""
+    #if there are no times to summarise, return None.
+    if not times_by_pair:
+        return None
+    result = {}
+    #loop through the times for each communication pair and calculate summary statistics.
+    for pair, times in times_by_pair.items():
+        if not times:
+            result[pair] = None
+            continue
+        #calculate summary statistics for the times for this communication pair and store them in a dictionary.
+        #statistics is used to calculate the mean and standard deviation of the times for this communication pair.
+        result[pair] = {
+            "count": len(times),
+            "min": min(times),
+            "max": max(times),
+            "mean": statistics.mean(times),
+            "stdev": statistics.pstdev(times) if len(times) > 1 else 0.0,
+        }
+    return result
