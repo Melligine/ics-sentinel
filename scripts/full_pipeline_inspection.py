@@ -6,6 +6,7 @@ import json
 from src.modbus_parser import parse_pcap
 from src.baseline import build_baseline
 from src.detection import run_detection_rules
+from src.timing import inter_arrival_times, round_trip_times, summarise
 
 PORT = 5020
 CAPTURE = "data/evaluation.pcap"
@@ -30,3 +31,8 @@ print(f"\n=== Alerts ===")
 alerts = run_detection_rules(messages[16:], baseline, port=PORT)
 for a in alerts:
     print(f"[{a['severity']}] {a['rule']}: {a['reason']}")
+
+# timing
+print(f"\n=== Timing ===")
+print("Inter-arrival:", summarise(inter_arrival_times(messages, port=PORT)))
+print("Round-trip:", summarise(round_trip_times(messages, port=PORT)))

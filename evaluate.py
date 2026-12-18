@@ -5,6 +5,7 @@ Run with: python evaluate.py
 from src.modbus_parser import parse_pcap
 from src.baseline import build_baseline, save_baseline
 from src.detection import run_detection_rules
+from src.timing import inter_arrival_times, round_trip_times, summarise
 
 PORT = 5020
 
@@ -22,3 +23,8 @@ print(f"Alerts generated: {len(alerts)}")
 
 for alert in alerts:
     print(f"  {alert['rule']}: {alert['reason']}")
+
+# timing
+print("\n=== Timing ===")
+print("Inter-arrival:", summarise(inter_arrival_times(messages, port=PORT)))
+print("Round-trip:", summarise(round_trip_times(messages, port=PORT)))
