@@ -16,6 +16,7 @@ Modbus TCP is the de facto protocol for industrial control communication and typ
 - Detection rules: Identifies unauthorised sources, unexpected function codes and malformed frames.
 - Alerts: Alerts are generated containing the detection rule that was triggered along with the parsed message that triggered it and a reason.
 - Evaluation: outputs a final result based on the PCAP file used which is passed through the parser, baseline and detection rules.
+- Timing analysis: inter-arrival times and round-trip times for each communication pair.
 
 ## What is parsed
 - Link layer: loopback (link type 0).
@@ -102,7 +103,6 @@ python -m pytest -v
 - Ethernet PCAP support - eventually support all forms of PCAP.
 - Live packet capture.
 - Support for more Modbus function codes
-- Timestamp extraction during parsing along with time based network traffic analysis.
 - Larger baseline.
 - More detection rules.
 
@@ -114,6 +114,7 @@ python -m pytest -v
 - [`docs/detection_rules.md`](docs/detection_rules.md) — detection rules
 - [`docs/observation_scope.md`](docs/observation_scope.md) — observation scope and limitations
 - [`docs/results.md`](docs/results.md) — evaluation results
+- [`docs/timing.md`](docs/timing.md) — timing analysis reference
 
 ## AI Disclosure
 Code implementation was assisted with the use of AI tools. Design decisions, choice of rules, and research are the author's own work. All documentation was written by the author with support from AI for basic structure, layout, grammar and spelling.
