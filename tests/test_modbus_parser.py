@@ -177,3 +177,56 @@ def test_parse_pcap_write_request():
     assert write_message["register_address"] == 10
     assert write_message["value"] == 9999
     assert write_message["malformed_reason"] is None
+
+
+
+#Ethernet tests
+
+def test_extract_ip_tcp_fields_ethernet():
+    #Ethernet header: 12 bytes MAC + 2 bytes EtherType
+    packet = b"\x00" * 12
+    packet += b"\x08\x00"          #EtherType (IPv4)
+    #IP header: 20 bytes total
+    packet += b"\x45" + b"\x00" * 11        #first 12 bytes
+    packet += bytes([192, 168, 1, 10])     #src IP at offset 12
+    packet += bytes([192, 168, 1, 20])     #dst IP at offset 16
+    #TCP header: 20 bytes
+    packet += struct.pack(">H", 40000)     #src port
+    packet += struct.pack(">H", 502)       #dst port
+    packet += b"\x00" * 16                 #rest of TCP header
+    result = extract_ip_tcp_fields(packet, link_header_len=14)
+    assert result["src_ip"] == "192.168.1.10"
+    assert result["dst_ip"] == "192.168.1.20"
+    assert result["src_port"] == 40000
+    assert result["dst_port"] == 502
+
+def test_extract_ip_tcp_fields_vlan():
+    #Ethernet header with 802.1Q VLAN tag: 12 + 4 + 2 = 18 bytes
+    packet = b"\x00" * 12
+    packet += b"\x81\x00"          #TPID
+    packet += b"\x00\x64"          #TCI (VLAN ID 100)
+    packet += b"\x08\x00"          #EtherType (IPv4)
+    #IP header: 20 bytes total
+    packet += b"\x45" + b"\x00" * 11
+    packet += bytes([192, 168, 1, 10])
+    packet += bytes([192, 168, 1, 20])
+    #TCP header: 20 bytes
+    packet += struct.pack(">H", 40000)
+    packet += struct.pack(">H", 502)
+    packet += b"\x00" * 16
+    result = extract_ip_tcp_fields(packet, link_header_len=18)
+    assert result["src_ip"] == "192.168.1.10"
+    assert result["dst_ip"] == "192.168.1.20"
+    assert result["src_port"] == 40000
+    assert result["dst_port"] == 502
+
+def test_parse_pcap_rejects_unknown_link_type(tmp_path):
+    # build a minimal PCAP with link type 99
+    global_header = b"\xd4\xc3\xb2\xa1"  #magic
+    global_header += b"\x02\x00\x04\x00"  #version
+    global_header += b"\x00" * 8          #timezone and sigfigs
+    global_header += struct.pack("<I", 65535)  #snaplen
+    global_header += struct.pack("<I", 99)     #link type 99
+    pcap_path = tmp_path / "unknown.pcap"
+    pcap_path.write_bytes(global_header)
+    assert parse_pcap(str(pcap_path)) is None

@@ -173,14 +173,14 @@ def read_pcap_packets(path):
     return link_type, packets
 
 """Extract IP addresses and ports from a loopback packet."""
-def extract_ip_tcp_fields(packet):
+def extract_ip_tcp_fields(packet, link_header_len=4):
 
-    #checks if the packet is long enough to contain the minimum IP and TCP headers.
-    if len(packet) < 44:
+    #checks if the packet is long enough to contain the minimum IP and TCP headers. 
+    if len(packet) < link_header_len + 40:
         return None
 
-    #IP header starts after the 4-byte loopback header.
-    ip_start = 4
+    #IP header starts after the link layer header (4 bytes for loopback).
+    ip_start = link_header_len
     #reads first byte of the IP header (packet[ip_start]) and extracts the part of the byte that tells the IP header length (% 16) then converts it into bytes.
     ip_length = (packet[ip_start] % 16) * 4
     #find where TCP starts.
@@ -269,14 +269,26 @@ def parse_pcap(path, port=MODBUS_PORT):
     #reads the PCAP file and returns the link type and list of packets.
     link_type, packets = read_pcap_packets(path)
 
-    #Parser only supports loopback packets (link type 0).
-    if link_type != 0:
+    #Parser supports only loopback (link type 0) and Ethernet (link type 1). If the link type is not supported, return None.
+    if link_type == 0:
+        link_header_len = 4
+    elif link_type == 1:
+        link_header_len = 14
+    else:
         return None
 
     messages = []
     #iterates through each packet and timestamp in the list .
     for timestamp, packet in packets:
-        packet_fields = extract_ip_tcp_fields(packet)
+        #check for ethernet frames that contain a VLAN tag (0x8100) since VLAN tags add 4 bytes to the Ethernet header.
+        if link_type == 1 and len(packet) >= 14 and packet[12:14] == b"\x81\x00":
+            #VLAN tag detected, so the Ethernet header length is 18 bytes instead of 14.
+            header_len = 18
+        else:
+            #No VLAN tag detected, so the Ethernet header length is 14 bytes.
+            header_len = link_header_len
+
+        packet_fields = extract_ip_tcp_fields(packet, header_len)
 
         #if packet_fields is none it means the packet was too short to contain valid IP and TCP headers, so it is skipped.
         if packet_fields is not None:
