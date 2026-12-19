@@ -13,3 +13,7 @@
 [6] Modbus Organization (2006) *MODBUS Messaging on TCP/IP Implementation Guide V1.0b*. Available at: https://www.modbus.org/file/secure/messagingimplementationguide.pdf (Accessed: 8 November 2026).
 
 [7] A. Srivastav, C. Ortega, P. Ahuja, M. Christian and A. Cardenas (2015) *Exploratory Analysis of Modbus and general IT network flows in Water SCADA System*. Industrial Control System Security Workshop, Los Angeles, 8 December. [Online]. Available at: https://www.acsac.org/2015/workshops/icss/Alvaro.Cardenas-exploratory-data-analysis.pdf
+
+[8] IEEE. *IEEE Standard for Ethernet.* IEEE 802.3-2022. https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=9844436
+
+[9] IEEE. *IEEE Standard for Local and Metropolitan Area Networks—Bridges and Bridged Networks.* IEEE 802.1Q-2022. https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=10004498

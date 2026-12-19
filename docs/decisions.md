@@ -200,6 +200,31 @@ Requests and responses will be matched together based on the connection identity
 The timing module will be able to measure the time between requests and response times from captured traffic that include timestamps. The accuracy of the figures depends on the capture itself and how long it runs, how many devices it contains, and how the timestamps are recorded from it.
 
 
+## ADR-009: Ethernet Capture Support
+
+**Date:** 2026-12-18
+**Status:** Accepted
+
+### Context
+Originally the parser was only able to parse loopback captures (link type 0) as stated in ADR-004 since at the time it was more useful than ethernet capture support as well as the fact that implementing it would have taken extra development time which wasn't available at the time. A loopback-only parser is unable to read captures from real networks which are typically Ethernet (link type 1) and therefore the tool was restricted with what traffic it could analyse. Ethernet frames use a 14-byte header structured with a 6-byte destination MAC, 6-byte source MAC, and a 2-byte EtherType [8]. Ethernet frames with the 802.1Q VLAN tag contain an extra 4 bytes before the 2-byte EtherType field which makes it 18 bytes [9].
+
+### Decision
+The parser will support Ethernet captures (link type 1) along with the initial loopback captures (link type 0).
+
+The `parse_pcap` function will be updated to map the link type to a link-header length of 4 bytes for loopback and 14 bytes for Ethernet. It will then pass that to the `extract_ip_tcp_fields` function. Other link types are still rejected but could still be implemented in the future.
+
+Ethernet frames that contain the 802.1Q VLAN tag will be detected by checking the EtherType field. If it is `0x8100` then the IP header will start at byte 18 instead of 14. `0x8100` is the Tag Protocol identifier [9].
+
+### Alternatives considered
+- Keeping only loopback: Rejected because the tool would be limited with the captures it can parse.
+- Using only Ethernet: Rejected because it would break the current tool.
+- Supporting more link types: Rejected because Ethernet and loopback cover most cases and each new link type would require its own test capture.
+- Ignoring VLAN tags: Rejected because Modbus traffic with a VLAN tag is common in industrial networks and if the parser assumed every Ethernet frame is 14 bytes then it would misread frames with the tag.
+
+### Consequences
+The parser will be able to process both loopback and Ethernet PCAP captures. ADR-009 supersedes ADR-004 since Ethernet support was initially rejected. Other link types remain rejected but could be implemented in the future if required. Only single 802.1Q VLAN tags are detected which means that frames with stacked VLAN tags (Q-in-Q) are not handled and the frames may be misread.
+
+
 
 
 
