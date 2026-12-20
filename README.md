@@ -128,6 +128,7 @@ python -m pytest -v
 - [`docs/observation_scope.md`](docs/observation_scope.md) — observation scope and limitations
 - [`docs/results.md`](docs/results.md) — evaluation results
 - [`docs/timing.md`](docs/timing.md) — timing analysis reference
+- [`docs/evaluate.md`](docs/evaluate.md) — evaluation script reference
 
 ## AI Disclosure
 Code implementation was assisted with the use of AI tools. Design decisions, choice of rules, and research are the author's own work. All documentation was written by the author with support from AI for basic structure, layout, grammar and spelling.
