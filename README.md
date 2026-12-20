@@ -3,14 +3,14 @@
 A Python tool for reading, parsing, and analysing Modbus TCP industrial control traffic from PCAP captures.
 
 ## Overview
-ICS Sentinel is a Python network traffic analysis project that is able to read, parse and analyse Modbus TCP communication in industrial environments. This tool is able to read PCAP captures (currently only link type 0), parse Modbus TCP frames and build a baseline of normal communication using the results. Using the baseline and detection rules, it is able to send alerts for requests that seem unusual and abnormal based on what normal communication looks like which is useful for both network monitoring and security analysis.
+ICS Sentinel is a Python network traffic analysis project that is able to read, parse and analyse Modbus TCP communication in industrial environments. This tool is able to read PCAP captures (loopback and Ethernet), parse Modbus TCP frames and build a baseline of normal communication using the results. Using the baseline and detection rules, it is able to send alerts for requests that seem unusual and abnormal based on what normal communication looks like which is useful for both network monitoring and security analysis.
 
 ## Why Modbus TCP
-Modbus TCP is the de facto protocol for industrial control communication and typically runs on port 502 using standard TCP/IP. It is also used in IIoT gateways and edge devices that bridge industrial equipment to IP networks. It has a fixed 7-byte header and a small set of function codes which makes it relatively straightforward to parse bytes which is a core focus of this project. On top of this, it is widely used in real networks makes it a useful and meaningful test case for network traffic analysis and detection.
+Modbus TCP is the de facto protocol for industrial control communication and typically runs on port 502 using standard TCP/IP. It is also used in IIoT gateways and edge devices that bridge industrial equipment to IP networks. It has a fixed 7-byte header and a small set of function codes which makes it relatively straightforward to parse bytes - a core focus of this project. On top of this, it is widely used in real networks which makes it a useful and meaningful test case for network traffic analysis and detection.
 
 ## Features
 - PCAP Processing: Able to read and process packets from PCAP captures.
-- Byte-level protocol parsing: Able to read and parse Modbus TCP MBAP headers and PDU from raw bytes from supported function codes
+- Byte-level protocol parsing: Able to read and parse Modbus TCP MBAP headers and PDU from raw bytes for supported function codes.
 - Dynamic header parsing: Able to calculate IPv4 and TCP header lengths from packet data dynamically rather than assuming and relying on fixed offsets.
 - Baseline: Saves each communication pair, observed function codes, known source IP addresses, and minimum and maximum starting register addresses.
 - Detection rules: Identifies unauthorised sources, unexpected function codes and malformed frames.
@@ -19,11 +19,12 @@ Modbus TCP is the de facto protocol for industrial control communication and typ
 - Timing analysis: inter-arrival times and round-trip times for each communication pair.
 
 ## What is parsed
-- Link layer: loopback (link type 0).
+- Link layer: loopback (link type 0), Ethernet (link type 1), and Ethernet with a single 802.1Q VLAN tag.
 - IPv4: Source and destination address, header length.
 - TCP: Source and destination port, data offset.
 - Modbus MBAP: Transaction ID, Unit ID. Protocol ID and length are validated but not stored.
 - Modbus PDU: Function code, register address, value.
+- Timestamp: from the PCAP packet record header (seconds and microseconds).
 
 ## Installation and running
 Clone the repository and navigate into the project directory:
@@ -48,6 +49,11 @@ Run the evaluation:
 python evaluate.py
 ```
 
+Run on the Ethernet capture:
+```
+python evaluate.py ethernet
+```
+
 ## Creating the test capture
 
 ```
@@ -58,6 +64,12 @@ python tools/modbus_client.py     # terminal 2, after starting a capture
 Capture on the loopback adapter with the filter `tcp port 5020` and save as `data/evaluation.pcap`.
 
 The client script can be edited in order to change the number and type of requests.
+
+
+The Ethernet test capture `data/ethernet_test.pcap` is not included in the repository. It was converted from the Modbus/TCP PV Inverter Attack Dataset on Zenodo 
+(https://zenodo.org/records/23321341), specifically `session2_injection_working.pcapng`. 
+
+To recreate it, download the file and save it as `data/ethernet_test.pcap` in PCAP format (in Wireshark: File → Save As → "Wireshark/tcpdump - pcap").
 
 ## Project Structure
 ```
@@ -91,7 +103,7 @@ python -m pytest -v
 ```
 
 ## Limitations
-- PCAP files: currently only PCAP captures with the link type 0 (loopback) are supported whilst ethernet captures are not.
+- PCAP files: currently only supports PCAP captures with the link type 0 (loopback), link type 1 (Ethernet) and Ethernet with a single 802.1Q VLAN tag. Other link types and stacked VLAN tags (Q-in-Q) are not handled.
 - Offline analysis: currently only supports reading of saved PCAP files rather than being able to capture live network traffic.
 - Limited function codes: not all Modbus function codes are supported - only a select few which means not all requests are able to be validated.
 - Baseline limits: the baseline is not able to represent all normal communication within a network  potentially leading to false positives.
@@ -100,7 +112,8 @@ python -m pytest -v
 - IPv4 only: The parser assumes only IPv4 headers therefore IPv6 is not handled.
 
 ## Future implementations
-- Ethernet PCAP support - eventually support all forms of PCAP.
+- Support for other link types (Linux cooked capture, raw IP).
+- Stacked VLAN tags (Q-in-Q).
 - Live packet capture.
 - Support for more Modbus function codes
 - Larger baseline.
